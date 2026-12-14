@@ -1,7 +1,8 @@
-/* عامل خدمة بسيط: بيكاش القوقعة عشان المنصة تفتح بدون نت */
-const CACHE = 'tarssawy-v1';
+/* عامل خدمة: بيجيب الأحدث من النت كل مرة، وبيستخدم الكاش لما النت يقطع */
+const CACHE = 'tarssawy-v2';
 const CORE = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const FRESH = /\/(app\.js|app\.css|index\.html|manifest\.webmanifest)$|\/$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -20,22 +21,40 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  const isShell = request.mode === 'navigate' || FRESH.test(url.pathname);
+
+  if (isShell) {
+    event.respondWith((async () => {
+      try {
+        const fresh = await fetch(request, { cache: 'no-store' });
+        if (fresh && fresh.ok) {
+          const cache = await caches.open(CACHE);
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      } catch (err) {
+        const cache = await caches.open(CACHE);
+        const cached = await cache.match(request, { ignoreSearch: true });
+        if (cached) return cached;
+        const shell = await cache.match('./index.html');
+        if (shell) return shell;
+        return new Response('', { status: 504, statusText: 'offline' });
+      }
+    })());
+    return;
+  }
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(request, { ignoreSearch: true });
-    const network = fetch(request)
-      .then((response) => {
-        if (response && response.ok) cache.put(request, response.clone());
-        return response;
-      })
-      .catch(() => null);
     if (cached) return cached;
-    const fresh = await network;
-    if (fresh) return fresh;
-    if (request.mode === 'navigate') {
-      const shell = await cache.match('./index.html');
-      if (shell) return shell;
+    try {
+      const fresh = await fetch(request);
+      if (fresh && fresh.ok) cache.put(request, fresh.clone());
+      return fresh;
+    } catch (err) {
+      return new Response('', { status: 504, statusText: 'offline' });
     }
-    return new Response('', { status: 504, statusText: 'offline' });
   })());
 });
