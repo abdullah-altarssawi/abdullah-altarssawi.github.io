@@ -1,5 +1,5 @@
 /* عامل خدمة: بيجيب الأحدث من النت كل مرة، وبيستخدم الكاش لما النت يقطع */
-const CACHE = 'tarssawy-v2';
+const CACHE = 'tarssawy-v3';
 const CORE = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 const FRESH = /\/(app\.js|app\.css|index\.html|manifest\.webmanifest)$|\/$/;
